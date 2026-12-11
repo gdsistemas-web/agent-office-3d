@@ -128,8 +128,28 @@ export function isAllowedOrigin(
   if (origin === undefined) return true;
   const o = origin.trim().toLowerCase();
   if (allowedOrigins(port, { devMode: opts.devMode }).has(o)) return true;
-  if (opts.allowRemote && opts.hostHeader && o === `http://${opts.hostHeader.trim().toLowerCase()}`) return true;
+  if (opts.allowRemote && opts.hostHeader) {
+    const h = opts.hostHeader.trim().toLowerCase();
+    // https: the service sits behind a TLS-terminating reverse proxy (Host already validated).
+    if (o === `http://${h}` || o === `https://${h}`) return true;
+  }
   return false;
+}
+
+/** HTTP Basic credentials check for the viewer UI (constant time on both fields). */
+export function basicAuthOk(header: string | undefined, user: string, password: string): boolean {
+  if (typeof header !== 'string' || !/^basic /i.test(header)) return false;
+  let decoded: string;
+  try {
+    decoded = Buffer.from(header.slice(6).trim(), 'base64').toString('utf8');
+  } catch {
+    return false;
+  }
+  const i = decoded.indexOf(':');
+  if (i < 0) return false;
+  const userOk = tokensEqual(decoded.slice(0, i) || '\0', user);
+  const passOk = tokensEqual(decoded.slice(i + 1) || '\0', password);
+  return userOk && passOk;
 }
 
 /** Constant-time comparison of the ingest token. */

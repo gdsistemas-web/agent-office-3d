@@ -33,6 +33,7 @@ import {
   applySecurityHeaders,
   headerValue,
   isAllowedHost,
+  basicAuthOk,
   isAllowedOrigin,
   isLoopbackBindHost,
   normalizeAllowedHost,
@@ -70,6 +71,11 @@ export interface StartServerOptions {
   adapters?: ProviderAdapter[];
   /** Engine tuning (tests). */
   engineOptions?: Partial<EngineOptions>;
+  /**
+   * Viewer login (HTTP Basic) for everything except the token-protected ingest
+   * endpoint and /api/health. Use it when the service is exposed through a proxy.
+   */
+  viewerAuth?: { user: string; password: string };
   /** Ingest rate limit. Default 1000 requests / 10 s. */
   rateLimit?: { limit: number; windowMs: number };
   /** Engine tick interval in ms. Default 1000. */
@@ -169,6 +175,14 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     for (const a of extraAdapters.values()) if (a.implemented) set.add(a.id);
     return [...set];
   };
+
+  const viewerAuth = opts.viewerAuth;
+  const isPublicPath = (method: string | undefined, pathname: string): boolean =>
+    pathname === '/api/health' || (method === 'POST' && /^\/api\/events\/[^/]+$/.test(pathname));
+  const viewerAllowed = (req: IncomingMessage, pathname: string): boolean =>
+    !viewerAuth ||
+    isPublicPath(req.method, pathname) ||
+    basicAuthOk(headerValue(req.headers.authorization), viewerAuth.user, viewerAuth.password);
 
   let boundPort = requestedPort;
 
@@ -293,6 +307,12 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       sendError(res, 400, 'bad_request');
       return;
     }
+    if (!viewerAllowed(req, pathname)) {
+      res.setHeader('WWW-Authenticate', 'Basic realm="Agent Office", charset="UTF-8"');
+      res.setHeader('Cache-Control', 'no-store');
+      sendError(res, 401, 'unauthorized');
+      return;
+    }
     if (pathname === '/api' || pathname.startsWith('/api/')) return handleApi(req, res, pathname);
     if (pathname === '/ws') {
       res.setHeader('Cache-Control', 'no-store');
@@ -330,6 +350,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
         return rejectUpgrade(socket, 400, 'Bad Request');
       }
       if (pathname !== '/ws') return rejectUpgrade(socket, 404, 'Not Found');
+      if (!viewerAllowed(req, pathname)) return rejectUpgrade(socket, 401, 'Unauthorized');
       // Browsers always send Origin; a missing Origin means a local non-browser client.
       const origin = headerValue(req.headers.origin);
       if (!isAllowedOrigin(origin, boundPort, { allowRemote, devMode, hostHeader: req.headers.host })) {

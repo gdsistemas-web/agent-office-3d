@@ -162,6 +162,30 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  // Container/proxy deployment (all optional, env only):
+  //   AGENT_OFFICE_TOKEN          ingest token (hex, 32-128 chars) instead of config.json
+  //   AGENT_OFFICE_VIEWER_USER / AGENT_OFFICE_VIEWER_PASSWORD   login for the UI and /ws
+  //   AGENT_OFFICE_ALLOWED_HOSTS  comma-separated host names (implies --allow-remote)
+  const envToken = process.env.AGENT_OFFICE_TOKEN?.trim();
+  if (envToken) {
+    if (!/^[a-f0-9]{32,128}$/.test(envToken)) {
+      console.error('AGENT_OFFICE_TOKEN must be 32-128 lowercase hex characters.');
+      process.exit(2);
+    }
+    cfg.token = envToken;
+  }
+  const viewerPassword = process.env.AGENT_OFFICE_VIEWER_PASSWORD ?? '';
+  const viewerAuth = viewerPassword
+    ? { user: process.env.AGENT_OFFICE_VIEWER_USER?.trim() || 'office', password: viewerPassword }
+    : undefined;
+  for (const h of (process.env.AGENT_OFFICE_ALLOWED_HOSTS ?? '').split(',')) {
+    const name = normalizeAllowedHost(h);
+    if (name) {
+      opts.allowedHosts.push(name);
+      opts.allowRemote = true;
+    }
+  }
+
   const port = opts.port ?? effectivePort(cfg);
   const host = opts.host ?? cfg.host ?? '127.0.0.1';
   const staticDir = opts.staticDir ? path.resolve(opts.staticDir) : defaultStaticDir();
@@ -179,6 +203,7 @@ async function main(): Promise<void> {
       allowRemote: opts.allowRemote,
       allowedHosts: opts.allowedHosts,
       devMode: opts.devMode,
+      viewerAuth,
     });
   } catch (err) {
     const e = err as NodeJS.ErrnoException;

@@ -16,12 +16,15 @@
 // Config: $AGENT_OFFICE_HOME/config.json, else <this script dir>/../config.json
 // when installed in <data dir>/bin, else ~/.agent-office-3d/config.json.
 // Env: AGENT_OFFICE_DISABLED=1 (no-op), AGENT_OFFICE_PORT (port override),
+//      AGENT_OFFICE_URL (remote service, e.g. https://office.example.com; the
+//      token comes from AGENT_OFFICE_TOKEN or config.json; also "url" in config.json),
 //      AGENT_OFFICE_DEBUG=1 (diagnostics to stderr, never payload contents).
 //
 // The trailing "--agent-office-3d" argument in the installed command is only an
 // ownership marker for the uninstaller; argv is ignored here.
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -176,13 +179,23 @@ function loadConfig() {
     if (path.basename(scriptDir) === 'bin') candidates.push(path.join(scriptDir, '..', 'config.json'));
     candidates.push(path.join(os.homedir(), '.agent-office-3d', 'config.json'));
   }
+  const envToken = process.env.AGENT_OFFICE_TOKEN;
+  const envUrl = process.env.AGENT_OFFICE_URL;
+  if (envToken && /^[a-f0-9]{32,128}$/.test(envToken) && envUrl) {
+    return { port: 4317, token: envToken, url: envUrl, shareFileNames: false };
+  }
   for (const file of candidates) {
     const cfg = readJsonFile(file);
     if (!isPlainObject(cfg) || typeof cfg.token !== 'string' || !/^[a-f0-9]{32,128}$/.test(cfg.token)) continue;
     let port = Number.isInteger(cfg.port) && cfg.port > 0 && cfg.port < 65536 ? cfg.port : 4317;
     const envPort = Number(process.env.AGENT_OFFICE_PORT);
     if (Number.isInteger(envPort) && envPort > 0 && envPort < 65536) port = envPort;
-    return { port, token: cfg.token, shareFileNames: cfg.shareFileNames === true };
+    return {
+      port,
+      token: cfg.token,
+      url: envUrl || (typeof cfg.url === 'string' ? cfg.url : undefined),
+      shareFileNames: cfg.shareFileNames === true,
+    };
   }
   return null;
 }
@@ -220,7 +233,7 @@ function readStdin() {
 
 // node:http instead of global fetch: same semantics (AbortController timeout),
 // but avoids loading undici, which costs ~30-40 ms per hook call on Windows.
-function post(port, token, envelope) {
+function post(port, token, envelope, url) {
   return new Promise((resolve) => {
     const body = Buffer.from(JSON.stringify(envelope), 'utf8');
     const controller = new AbortController();
@@ -231,11 +244,23 @@ function post(port, token, envelope) {
       resolve();
     };
     try {
-      const req = http.request(
+      let target = { host: '127.0.0.1', port, secure: false, prefix: '' };
+      if (url) {
+        const u = new URL(url);
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('bad url');
+        const secure = u.protocol === 'https:';
+        target = {
+          host: u.hostname,
+          port: Number(u.port) || (secure ? 443 : 80),
+          secure,
+          prefix: u.pathname.replace(/\/+$/, ''),
+        };
+      }
+      const req = (target.secure ? https : http).request(
         {
-          host: '127.0.0.1',
-          port,
-          path: `/api/events/${PROVIDER}`,
+          host: target.host,
+          port: target.port,
+          path: `${target.prefix}/api/events/${PROVIDER}`,
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -273,7 +298,7 @@ async function main() {
   if (!cfg) return debug('no valid config.json found (run "npm run setup")');
   const payload = sanitizePayload(raw, { shareFileNames: cfg.shareFileNames });
   if (!payload) return debug('not a recognizable hook event');
-  await post(cfg.port, cfg.token, { v: 1, source: 'hook', ts: Date.now(), payload });
+  await post(cfg.port, cfg.token, { v: 1, source: 'hook', ts: Date.now(), payload }, cfg.url);
 }
 
 function isMainModule() {
