@@ -76,6 +76,11 @@ export interface StartServerOptions {
    * endpoint and /api/health. Use it when the service is exposed through a proxy.
    */
   viewerAuth?: { user: string; password: string };
+  /**
+   * Display names for agents, keyed by project folder name (basename of the session's cwd).
+   * Env AGENT_OFFICE_ALIASES = {"pasta": {"name": "Infra VPS", "role": "Infra e Coolify"}}.
+   */
+  aliases?: Record<string, { name: string; role?: string }>;
   /** Ingest rate limit. Default 1000 requests / 10 s. */
   rateLimit?: { limit: number; windowMs: number };
   /** Engine tick interval in ms. Default 1000. */
@@ -176,6 +181,18 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     return [...set];
   };
 
+  const aliases = opts.aliases && Object.keys(opts.aliases).length > 0 ? opts.aliases : undefined;
+  const applyAlias = (ev: NormalizedEvent): NormalizedEvent => {
+    const folder = ev.projectPath ? path.basename(ev.projectPath.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : ev.projectName;
+    const alias = folder ? aliases?.[folder] : undefined;
+    if (!alias) return ev;
+    const out: NormalizedEvent = { ...ev, projectName: alias.name };
+    if (!ev.agentId) {
+      out.agentName = alias.name;
+      if (alias.role) out.agentRole = alias.role;
+    }
+    return out;
+  };
   const viewerAuth = opts.viewerAuth;
   const isPublicPath = (method: string | undefined, pathname: string): boolean =>
     pathname === '/api/health' || (method === 'POST' && /^\/api\/events\/[^/]+$/.test(pathname));
@@ -238,6 +255,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       return;
     }
     if (!Array.isArray(events)) events = [];
+    if (aliases) events = events.map(applyAlias);
     let accepted = 0;
     const kinds: string[] = [];
     for (const ev of events.slice(0, MAX_EVENTS_PER_REQUEST)) {

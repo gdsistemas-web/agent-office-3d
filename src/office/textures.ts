@@ -469,15 +469,15 @@ export function logoTexture(): THREE.CanvasTexture {
       ctx.font = `700 128px ${MONO}`;
       ctx.fillStyle = BRAND;
       ctx.fillText('>', 70, h / 2 - 34);
-      ctx.font = `700 120px ${SANS}`;
+      ctx.font = `700 112px ${SANS}`;
       ctx.fillStyle = BRAND;
-      ctx.fillText('Agent Office', 180, h / 2 - 34);
-      const tw = ctx.measureText('Agent Office').width;
+      ctx.fillText('QG GD', 180, h / 2 - 34);
+      const tw = ctx.measureText('QG GD').width;
       ctx.fillStyle = '#e7eae7';
-      ctx.fillText(' 3D', 180 + tw, h / 2 - 34);
+      ctx.fillText(' Sistemas', 180 + tw, h / 2 - 34);
       ctx.font = `500 40px ${MONO}`;
       ctx.fillStyle = '#9aa29a';
-      ctx.fillText('your ai agents · your virtual office', 184, h / 2 + 82);
+      ctx.fillText('os agentes da gd sistemas · ao vivo', 184, h / 2 + 82);
       // blinking-cursor block (static)
       ctx.fillStyle = BRAND;
       ctx.fillRect(w - 140, h / 2 + 64, 42, 40);

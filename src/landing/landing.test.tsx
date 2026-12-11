@@ -28,9 +28,9 @@ describe('landing messages', () => {
     }
   });
 
-  it('only defines landing.* keys and keeps the slogan in English in both locales', () => {
+  it('only defines landing.* keys and keeps the same slogan in both locales', () => {
     for (const key of Object.keys(en)) expect(key.startsWith('landing.'), key).toBe(true);
-    expect(commonMessages['pt-BR']['brand.slogan']).toBe('Your AI agents. Your virtual office.');
+    expect(commonMessages['pt-BR']['brand.slogan']).toBe('Os agentes da GD Sistemas, trabalhando ao vivo.');
   });
 });
 
@@ -108,7 +108,7 @@ describe('<Landing />', () => {
     await act(async () => useOfficeStore.getState().updateSettings({ locale: 'pt-BR' }));
     expect(container.innerHTML).not.toMatch(/landing\.[a-z]/);
     expect(container.textContent).toContain('MODO DEMONSTRAÇÃO — DADOS SIMULADOS');
-    expect(container.textContent).toContain('Your AI agents. Your virtual office.');
+    expect(container.textContent).toContain('Os agentes da GD Sistemas, trabalhando ao vivo.');
     expect(document.documentElement.lang).toBe('pt-BR');
   });
 

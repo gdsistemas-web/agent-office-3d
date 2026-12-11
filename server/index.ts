@@ -186,6 +186,25 @@ async function main(): Promise<void> {
     }
   }
 
+  let aliases: Record<string, { name: string; role?: string }> | undefined;
+  if (process.env.AGENT_OFFICE_ALIASES) {
+    try {
+      const raw = JSON.parse(process.env.AGENT_OFFICE_ALIASES) as Record<string, unknown>;
+      aliases = {};
+      for (const [folder, v] of Object.entries(raw)) {
+        const o = (typeof v === 'string' ? { name: v } : v) as { name?: unknown; role?: unknown };
+        if (typeof o?.name === 'string' && o.name.trim()) {
+          aliases[folder] = {
+            name: o.name.trim().slice(0, 40),
+            role: typeof o.role === 'string' ? o.role.trim().slice(0, 60) : undefined,
+          };
+        }
+      }
+    } catch {
+      console.error('AGENT_OFFICE_ALIASES is not valid JSON (ignored).');
+    }
+  }
+
   const port = opts.port ?? effectivePort(cfg);
   const host = opts.host ?? cfg.host ?? '127.0.0.1';
   const staticDir = opts.staticDir ? path.resolve(opts.staticDir) : defaultStaticDir();
@@ -204,6 +223,7 @@ async function main(): Promise<void> {
       allowedHosts: opts.allowedHosts,
       devMode: opts.devMode,
       viewerAuth,
+      aliases,
     });
   } catch (err) {
     const e = err as NodeJS.ErrnoException;

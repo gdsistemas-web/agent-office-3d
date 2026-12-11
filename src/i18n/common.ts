@@ -11,8 +11,8 @@ export const commonMessages: Messages = {
     'state.disconnected': 'Disconnected',
     'state.unknown': 'Unknown',
     'demo.badge': 'DEMO MODE — SIMULATED DATA',
-    'brand.name': 'Agent Office 3D',
-    'brand.slogan': 'Your AI agents. Your virtual office.',
+    'brand.name': 'QG GD Sistemas',
+    'brand.slogan': 'Os agentes da GD Sistemas, trabalhando ao vivo.',
   },
   'pt-BR': {
     'state.available': 'Disponível',
@@ -23,7 +23,7 @@ export const commonMessages: Messages = {
     'state.disconnected': 'Desconectado',
     'state.unknown': 'Desconhecido',
     'demo.badge': 'MODO DEMONSTRAÇÃO — DADOS SIMULADOS',
-    'brand.name': 'Agent Office 3D',
-    'brand.slogan': 'Your AI agents. Your virtual office.',
+    'brand.name': 'QG GD Sistemas',
+    'brand.slogan': 'Os agentes da GD Sistemas, trabalhando ao vivo.',
   },
 };
