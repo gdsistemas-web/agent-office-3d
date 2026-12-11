@@ -183,7 +183,9 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
 
   const aliases = opts.aliases && Object.keys(opts.aliases).length > 0 ? opts.aliases : undefined;
   const applyAlias = (ev: NormalizedEvent): NormalizedEvent => {
-    const folder = ev.projectPath ? path.basename(ev.projectPath.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : ev.projectName;
+    // The agent folder may be the cwd itself or any parent of it (agents often cd into subfolders).
+    const segments = (ev.projectPath ?? ev.projectName ?? '').split(/[\\/]+/);
+    const folder = segments.find((seg) => seg && aliases && Object.hasOwn(aliases, seg));
     const alias = folder ? aliases?.[folder] : undefined;
     if (!alias) return ev;
     const out: NormalizedEvent = { ...ev, projectName: alias.name };
