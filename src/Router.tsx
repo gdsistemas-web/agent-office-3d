@@ -27,6 +27,7 @@ export function parseHash(hash: string): Route {
     const forcedDemo = params.get('demo') === '1' || params.get('mode') === 'demo';
     return { name: 'office', mode: IS_PAGES_BUILD || forcedDemo ? 'demo' : 'live', anchor: null };
   }
+  if (__OFFICE_ONLY__) return { name: 'office', mode: 'live', anchor: null };
   const anchor = h.replace(/^\//, '');
   return { name: 'landing', mode: 'demo', anchor: anchor || null };
 }

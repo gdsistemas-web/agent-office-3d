@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ENV AGENT_OFFICE_OFFICE_ONLY=1
 RUN npm run build
 
 FROM node:22-alpine

@@ -28,6 +28,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [react(), tailwindcss()],
     define: {
       __DEPLOY_TARGET__: JSON.stringify(isPages ? 'pages' : 'local'),
+      // Deploy interno: a raiz abre direto o escritório ao vivo (sem a landing pública).
+      __OFFICE_ONLY__: JSON.stringify(process.env.AGENT_OFFICE_OFFICE_ONLY === '1'),
       __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.1.0'),
     },
     build: {
